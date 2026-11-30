@@ -1,3 +1,17 @@
+"""
+SelarasWarna
+Sistem Penunjang Keputusan pemilihan warna hijab berdasarkan undertone kulit
+atau seasonal color, dengan metode TOPSIS (Technique for Order Preference by
+Similarity to Ideal Solution) dan pembobotan Rank Order Centroid (ROC).
+
+Disusun oleh: Laysya Amani Fatihah (Mahae), NPM 10123607, Kelas 4KA31
+Mata kuliah: Sistem Penunjang Keputusan, Universitas Gunadarma
+
+Cara menjalankan:
+    python -m pip install -r requirements.txt
+    python -m streamlit run app.py
+"""
+
 import inspect
 from pathlib import Path
 
@@ -219,14 +233,28 @@ def nama_kriteria(seasonal: bool) -> dict:
 
 
 def penanda_langkah(aktif: int) -> None:
-    """Tampilkan posisi pengguna: langkah ke berapa dari berapa."""
+    """Tampilkan posisi pengguna: langkah ke berapa dari berapa.
+
+    Di layar sempit nama langkah disembunyikan dari bar, dan diganti satu
+    baris teks "Langkah x dari y" agar tidak terpotong.
+    """
     butir = []
     for i, nama in enumerate(LANGKAH, start=1):
         kelas = "on" if i == aktif else ("done" if i < aktif else "")
         tanda = "✓" if i < aktif else str(i)
-        butir.append(f'<li class="{kelas}"><span>{tanda}</span>{nama}</li>')
-    st.markdown(f'<ol class="sw-steps">{"".join(butir)}</ol>',
-                unsafe_allow_html=True)
+        butir.append(f'<li class="{kelas}"><span>{tanda}</span>'
+                     f'<em>{nama}</em></li>')
+    st.markdown(
+        f'<ol class="sw-steps" aria-label="Langkah {aktif} dari {len(LANGKAH)}">'
+        f'{"".join(butir)}</ol>'
+        f'<p class="sw-steps-label">Langkah {aktif} dari {len(LANGKAH)}: '
+        f'<b>{LANGKAH[aktif - 1]}</b></p>',
+        unsafe_allow_html=True)
+
+
+def navigasi(key: str):
+    """Wadah tombol navigasi yang tetap berdampingan di layar ponsel."""
+    return st.container(key=f"nav-{key}")
 
 
 def kepala(aktif: int, judul: str, sub: str) -> None:
@@ -239,6 +267,19 @@ def kepala(aktif: int, judul: str, sub: str) -> None:
 def strip_warna(df: pd.DataFrame) -> str:
     kotak = "".join(f'<i style="background:{h}"></i>' for h in df["hex"])
     return f'<div class="sw-strip">{kotak}</div>'
+
+
+def grid_kartu(df: pd.DataFrame, kelas: str = "") -> str:
+    """Kartu warna dalam grid CSS: 2 kolom di ponsel, melebar di layar besar."""
+    isi = "".join(
+        f'<div class="sw-card"><div class="sw-card-swatch" '
+        f'style="background:{item["hex"]}"><span class="sw-rank">'
+        f'#{item["peringkat"]}</span></div><div class="sw-card-body">'
+        f'<p class="sw-card-name">{item["warna"]}</p><p class="sw-card-v">'
+        f'Skor {round(item["V"] * 100)} dari 100</p></div></div>'
+        for _, item in df.iterrows()
+    )
+    return f'<div class="sw-grid {kelas}">{isi}</div>'
 
 
 def hitung_profil() -> dict:
@@ -285,6 +326,13 @@ CSS_BARU = """
     --primary-soft: #F5E9F0;
     --ok: #2F6B4F;
 }
+/*
+ * Mobile first: aturan dasar di bawah ini untuk layar ponsel (mulai 320px).
+ * Layar lebih besar ditambah lewat @media (min-width: ...) di bagian akhir:
+ *   640px  = tablet / ponsel landscape (juga batas kolom Streamlit menumpuk)
+ *   960px  = laptop dan desktop
+ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .stApp { background: var(--bg); }
 html, body, .stApp, .stMarkdown, p, li, label, div, button, input {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -294,54 +342,76 @@ html, body, .stApp, .stMarkdown, p, li, label, div, button, input {
 [data-testid="stSidebarCollapsedControl"] { display: none !important; }
 h1, h2, h3, .sw-h1, .sw-hero-title, .sw-brand, .sw-result-name {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important; }
-.block-container { max-width: 780px; padding-top: 2.2rem !important; padding-bottom: 4rem; }
+.block-container {
+    max-width: 780px;
+    padding-top: 1.25rem !important;
+    padding-left: max(1rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom)) !important;
+}
+.stMarkdown, .sw-result-name, .sw-card-name { overflow-wrap: anywhere; }
 
-.sw-brand { font-weight: 800; font-size: 1.05rem; color: var(--primary) !important;
-    margin: 0 0 1.1rem 0 !important; letter-spacing: -0.01em; }
+.sw-brand { font-weight: 800; font-size: 1rem; color: var(--primary) !important;
+    margin: 0 0 .9rem 0 !important; letter-spacing: -0.01em; }
 
-/* penanda langkah */
-.sw-steps { display: flex; gap: .4rem; list-style: none; padding: 0; margin: 0 0 1.8rem 0; }
+/* penanda langkah: di ponsel hanya angka, nama langkah aktif di bawahnya */
+.sw-steps { display: flex; gap: .35rem; list-style: none; padding: 0; margin: 0 0 .5rem 0; }
 .sw-steps li { flex: 1; font-size: .82rem; color: var(--muted); display: flex;
-    align-items: center; gap: .45rem; padding-top: .55rem;
+    align-items: center; gap: .45rem; padding-top: .5rem; min-width: 0;
     border-top: 3px solid var(--line); margin: 0; }
-.sw-steps li span { width: 1.45rem; height: 1.45rem; border-radius: 50%;
+.sw-steps li em { display: none; font-style: normal; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+.sw-steps li span { width: 1.5rem; height: 1.5rem; border-radius: 50%;
     display: inline-flex; align-items: center; justify-content: center;
     font-size: .74rem; font-weight: 700; background: var(--line); color: var(--muted); flex: none; }
 .sw-steps li.on { color: var(--ink); font-weight: 700; border-top-color: var(--primary); }
 .sw-steps li.on span { background: var(--primary); color: #fff; }
 .sw-steps li.done { border-top-color: var(--primary); }
 .sw-steps li.done span { background: var(--primary-soft); color: var(--primary); }
-@media (max-width: 560px) { .sw-steps li { font-size: 0; gap: 0; } }
+.sw-steps-label { font-size: .85rem !important; color: var(--muted) !important; margin: 0 0 1.2rem 0 !important; }
+.sw-steps-label b { color: var(--ink); }
 
-.sw-h1 { font-size: 1.85rem !important; font-weight: 800 !important; line-height: 1.2 !important;
-    letter-spacing: -0.02em; margin: 0 0 .45rem 0 !important; padding: 0 !important; color: var(--ink); }
-.sw-sub { color: var(--muted) !important; font-size: 1rem; line-height: 1.6; margin: 0 0 1.4rem 0 !important; }
-.sw-h2 { font-size: 1.15rem; font-weight: 700; margin: 2rem 0 .8rem 0; color: var(--ink); }
-.sw-small { color: var(--muted) !important; font-size: .86rem !important; line-height: 1.6 !important; }
+.sw-h1 { font-size: 1.5rem !important; font-weight: 800 !important; line-height: 1.2 !important;
+    letter-spacing: -0.02em; margin: 0 0 .4rem 0 !important; padding: 0 !important; color: var(--ink); }
+.sw-sub { color: var(--muted) !important; font-size: 1rem; line-height: 1.55; margin: 0 0 1.2rem 0 !important; }
+.sw-h2 { font-size: 1.1rem; font-weight: 700; margin: 1.6rem 0 .7rem 0; color: var(--ink); }
+.sw-small { color: var(--muted) !important; font-size: .88rem !important; line-height: 1.6 !important; }
 
 /* beranda */
-.sw-hero-title { font-size: 2.6rem !important; font-weight: 800 !important; line-height: 1.1 !important;
-    letter-spacing: -0.03em; margin: .4rem 0 .9rem 0 !important; color: var(--ink); }
+.sw-hero-title { font-size: 1.95rem !important; font-weight: 800 !important; line-height: 1.12 !important;
+    letter-spacing: -0.03em; margin: .3rem 0 .8rem 0 !important; color: var(--ink); }
 .sw-hero-title em { font-style: normal; color: var(--primary); }
-.sw-palette { display: grid; grid-template-columns: repeat(15, 1fr); height: 64px;
-    border-radius: 14px; overflow: hidden; margin: 1.6rem 0 2rem 0; }
-.sw-howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin: 0 0 1.8rem 0; }
-.sw-howto div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+.sw-palette { display: flex; height: 48px; border-radius: 12px; overflow: hidden; margin: 1.2rem 0 1.5rem 0; }
+.sw-palette i { flex: 1; }
+.sw-howto { display: grid; grid-template-columns: 1fr; gap: .6rem; margin: 0 0 1.5rem 0; }
+.sw-howto > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; }
 .sw-howto b { display: block; font-size: .95rem; margin-bottom: .2rem; }
-.sw-howto p { margin: 0; font-size: .85rem; color: var(--muted) !important; line-height: 1.5; }
-@media (max-width: 560px) { .sw-howto { grid-template-columns: 1fr; } .sw-hero-title { font-size: 2rem !important; } }
+.sw-howto p { margin: 0; font-size: .88rem; color: var(--muted) !important; line-height: 1.5; }
 
-/* kartu dan kontainer */
-[data-testid="stVerticalBlockBorderWrapper"] { background: var(--surface); border-radius: 14px !important;
+/* kartu dan kontainer (st.container dengan key berawalan "kartu-") */
+[class*="st-key-kartu-"] { background: var(--surface); border-radius: 14px !important;
     border-color: var(--line) !important; }
 .sw-q { font-weight: 700; font-size: 1rem; margin: 0 0 .15rem 0; }
 .sw-qnum { font-size: .8rem; color: var(--primary) !important; font-weight: 600; margin: 0 0 .2rem 0; }
-.sw-strip { display: flex; height: 46px; border-radius: 10px; overflow: hidden; margin: .2rem 0 .7rem 0; }
+.sw-strip { display: flex; height: 40px; border-radius: 10px; overflow: hidden; margin: .2rem 0 .6rem 0; }
 .sw-strip i { flex: 1; }
+
+/* pilihan gaya warna: satu kolom di ponsel */
+.sw-gaya { display: grid; grid-template-columns: 1fr; gap: .6rem; margin: 0 0 1rem 0; }
+.sw-gaya > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; }
+.sw-gaya p { margin: 0 !important; }
+
+/* pilihan radio: area sentuh minimal 44px */
+[data-testid="stRadio"] label[data-baseweb="radio"] { min-height: 44px; align-items: center;
+    margin-bottom: 0; padding: .15rem 0; }
+[data-testid="stRadio"] [role="radiogroup"] { gap: 0 1rem; flex-wrap: wrap; }
+/* input 16px agar Safari iOS tidak memperbesar halaman saat diketuk */
+input, select, textarea, [data-baseweb="select"] * { font-size: 16px !important; }
+[data-testid="stSlider"] { padding: 0 .4rem; }
 
 /* tombol */
 .stButton button, .stDownloadButton button { border-radius: 10px; font-weight: 600;
-    padding: .6rem 1.2rem; min-height: 2.9rem; font-size: .95rem; }
+    padding: .6rem 1rem; min-height: 3rem; font-size: 1rem; touch-action: manipulation; }
 .stButton button[kind="primary"] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .stButton button[kind="primary"]:hover { background: #63244C; border-color: #63244C; color: #fff; }
 .stButton button[kind="primary"]:disabled { background: #D9C9D3; border-color: #D9C9D3; color: #fff; }
@@ -349,32 +419,84 @@ h1, h2, h3, .sw-h1, .sw-hero-title, .sw-brand, .sw-result-name {
     border: 1px solid var(--line); color: var(--ink); }
 .stButton button:focus-visible, .stDownloadButton button:focus-visible { outline: 3px solid #C98DB4; outline-offset: 2px; }
 
-/* hasil */
-.sw-result { display: flex; background: var(--surface); border: 1px solid var(--line);
-    border-radius: 18px; overflow: hidden; margin-bottom: 1rem; }
-.sw-result-swatch { width: 42%; min-height: 280px; }
-.sw-result-body { flex: 1; padding: 1.6rem 1.7rem; }
+/* tombol Kembali / Lanjut tetap berdampingan walau layar sempit */
+[class*="st-key-nav-"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem; }
+[class*="st-key-nav-"] [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }
+[class*="st-key-nav-"] { margin-top: .6rem; }
+
+/* hasil: warna di atas, keterangan di bawah */
+.sw-result { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 16px; overflow: hidden; margin-bottom: 1rem; }
+.sw-result-swatch { width: 100%; min-height: 140px; }
+.sw-result-body { flex: 1; padding: 1.1rem 1.15rem 1.2rem; }
 .sw-result-tag { display: inline-block; background: var(--primary-soft); color: var(--primary);
-    font-weight: 700; font-size: .8rem; padding: .25rem .65rem; border-radius: 99px; margin: 0 0 .8rem 0; }
-.sw-result-name { font-size: 2.6rem !important; font-weight: 800 !important; line-height: 1.05 !important; letter-spacing: -0.025em; margin: 0 0 .9rem 0 !important; color: var(--ink); }
+    font-weight: 700; font-size: .8rem; padding: .25rem .65rem; border-radius: 99px; margin: 0 0 .7rem 0; }
+.sw-result-name { font-size: 2rem !important; font-weight: 800 !important; line-height: 1.08 !important;
+    letter-spacing: -0.025em; margin: 0 0 .8rem 0 !important; color: var(--ink); }
 .sw-meter { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: .35rem 0 .3rem 0; }
 .sw-meter i { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
 .sw-score { font-size: .9rem !important; color: var(--muted) !important; margin: 0 0 1rem 0 !important; }
 .sw-score b { font-size: 1.5rem; color: var(--ink); font-weight: 800; }
 .sw-why { margin: 0 !important; padding: 0 !important; list-style: none; }
-.sw-why li { font-size: .9rem !important; line-height: 1.5; padding: .35rem 0 !important; margin: 0 !important; border-top: 1px solid var(--line); color: var(--ink); }
-@media (max-width: 560px) { .sw-result { flex-direction: column; } .sw-result-swatch { width: 100%; min-height: 150px; } }
+.sw-why li { font-size: .9rem !important; line-height: 1.5; padding: .4rem 0 !important; margin: 0 !important;
+    border-top: 1px solid var(--line); color: var(--ink); }
 
-.sw-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: .8rem; }
-.sw-card-swatch { height: 82px; position: relative; }
-.sw-rank { position: absolute; top: .45rem; left: .45rem; background: rgba(255,255,255,.94);
-    color: var(--ink); font-weight: 800; font-size: .8rem; padding: .12rem .45rem; border-radius: 99px; }
-.sw-card-body { padding: .6rem .7rem .7rem .7rem; }
-.sw-card-name { font-size: .92rem !important; font-weight: 700 !important; margin: 0 !important; line-height: 1.25 !important; }
+/* grid kartu warna: 2 kolom di ponsel */
+.sw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0 0 1rem 0; }
+.sw-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.sw-card-swatch { height: 72px; position: relative; }
+.sw-rank { position: absolute; top: .4rem; left: .4rem; background: rgba(255,255,255,.94);
+    color: var(--ink); font-weight: 800; font-size: .78rem; padding: .12rem .45rem; border-radius: 99px; }
+.sw-card-body { padding: .55rem .65rem .65rem; }
+.sw-card-name { font-size: .9rem !important; font-weight: 700 !important; margin: 0 !important; line-height: 1.25 !important; }
 .sw-card-v { font-size: .8rem !important; color: var(--muted) !important; margin: .15rem 0 0 0 !important; }
 
 [data-testid="stExpander"] details { border-radius: 12px; border-color: var(--line); background: var(--surface); }
+[data-testid="stExpander"] summary { min-height: 44px; }
 [data-testid="stExpander"] summary p { font-weight: 600; }
+/* rumus dan tabel lebar bisa digeser, tidak merusak tata letak */
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .3rem 0; }
+[data-testid="stDataFrame"], [data-testid="stVegaLiteChart"] { max-width: 100%; overflow-x: auto; }
+
+/* ---------------------------------------------- tablet, mulai 640px */
+@media (min-width: 640px) {
+    .block-container { padding-top: 2rem !important;
+        padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+    .sw-brand { font-size: 1.05rem; margin-bottom: 1.1rem !important; }
+    .sw-steps { gap: .4rem; margin-bottom: 1.8rem; }
+    .sw-steps li em { display: inline; }
+    .sw-steps-label { display: none; }
+    .sw-h1 { font-size: 1.85rem !important; }
+    .sw-sub { margin-bottom: 1.4rem !important; }
+    .sw-h2 { font-size: 1.15rem; margin-top: 2rem; }
+    .sw-hero-title { font-size: 2.4rem !important; }
+    .sw-palette { height: 64px; border-radius: 14px; margin: 1.6rem 0 2rem 0; }
+    .sw-howto { grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+    .sw-gaya { grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+    .sw-strip { height: 46px; }
+    .sw-result { flex-direction: row; border-radius: 18px; }
+    .sw-result-swatch { width: 40%; min-height: 260px; }
+    .sw-result-body { padding: 1.5rem 1.6rem; }
+    .sw-result-name { font-size: 2.3rem !important; }
+    .sw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+    .sw-grid.sw-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sw-card-swatch { height: 82px; }
+}
+
+/* ---------------------------------------------- desktop, mulai 960px */
+@media (min-width: 960px) {
+    .block-container { padding-top: 2.4rem !important; }
+    .sw-hero-title { font-size: 2.6rem !important; }
+    .sw-result-swatch { width: 42%; min-height: 280px; }
+    .sw-result-body { padding: 1.6rem 1.7rem; }
+    .sw-result-name { font-size: 2.6rem !important; }
+    .sw-grid.sw-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* hormati pengguna yang mengurangi animasi */
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
 </style>
 """
 st.markdown(CSS_BARU, unsafe_allow_html=True)
@@ -404,13 +526,13 @@ if langkah == 0:
     )
     st.markdown('<p class="sw-h2">Pilih jenis tes</p>', unsafe_allow_html=True)
     k1, k2 = st.columns(2)
-    with k1.container(border=True):
+    with k1.container(border=True, key="kartu-cepat"):
         st.markdown('<p class="sw-q">Tes cepat</p><p class="sw-small">'
                     '3 pertanyaan, sekitar 1 menit. Hasil berdasarkan '
                     '<b>undertone</b> (rona kulit).</p>', unsafe_allow_html=True)
         st.button("Mulai tes cepat", type="primary", on_click=mulai,
                   args=("cepat",), key="b_cepat", **lebar_penuh(st.button))
-    with k2.container(border=True):
+    with k2.container(border=True, key="kartu-lengkap"):
         st.markdown('<p class="sw-q">Tes lengkap</p><p class="sw-small">'
                     '4 pertanyaan, sekitar 2 menit. Hasil berdasarkan '
                     '<b>seasonal color</b> (musim warna).</p>', unsafe_allow_html=True)
@@ -438,7 +560,7 @@ elif langkah == 1:
     for i, soal in enumerate(KUESIONER):
         pilihan = list(soal["pilihan"].keys())
         teks = soal["label"].split(". ", 1)[1]
-        with st.container(border=True):
+        with st.container(border=True, key=f"kartu-q{i}"):
             st.markdown(f'<p class="sw-qnum">Pertanyaan {i + 1} dari {jumlah}</p>'
                         f'<p class="sw-q">{teks}</p>', unsafe_allow_html=True)
             tersimpan = J.get(f"q{i}")
@@ -450,7 +572,7 @@ elif langkah == 1:
 
     if seasonal:
         opsi = ["Terang atau lembut", "Gelap atau kontras tinggi"]
-        with st.container(border=True):
+        with st.container(border=True, key="kartu-kedalaman"):
             st.markdown(f'<p class="sw-qnum">Pertanyaan {jumlah} dari {jumlah}</p>'
                         '<p class="sw-q">Warna rambut, mata, dan kulitmu '
                         'cenderung</p>', unsafe_allow_html=True)
@@ -484,22 +606,24 @@ elif langkah == 1:
             st.success(f"Undertone kamu: **{NAMA_UNDERTONE[p['undertone']]}**. "
                        f"{ARTI_UNDERTONE[p['undertone']]}")
 
-    a, b = st.columns(2)
-    a.button("Kembali", on_click=pindah, args=(0,), key="k1", **lebar_penuh(st.button))
-    b.button("Lanjut", type="primary", on_click=pindah, args=(2,), key="l1",
-             disabled=bool(belum), **lebar_penuh(st.button))
+    with navigasi("1"):
+        a, b = st.columns(2)
+        a.button("Kembali", on_click=pindah, args=(0,), key="k1", **lebar_penuh(st.button))
+        b.button("Lanjut", type="primary", on_click=pindah, args=(2,), key="l1",
+                 disabled=bool(belum), **lebar_penuh(st.button))
 
 # ------------------------------------------------------- langkah 2: gaya
 elif langkah == 2:
     kepala(2, "Pilih gaya warna yang kamu suka",
            "Gaya ini menentukan seberapa muda atau gelap warna hijab yang "
            "disarankan. Kalau ragu, pilih Seimbang.")
-    kolom = st.columns(3)
-    for kol, (kunci, (nama, arti, kelas)) in zip(kolom, GAYA.items()):
-        with kol.container(border=True):
-            st.markdown(f'<p class="sw-q">{nama}</p>'
-                        + strip_warna(df_warna[df_warna.kedalaman == kelas])
-                        + f'<p class="sw-small">{arti}</p>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sw-gaya">'
+        + "".join(f'<div><p class="sw-q">{nama}</p>'
+                  + strip_warna(df_warna[df_warna.kedalaman == kelas])
+                  + f'<p class="sw-small">{arti}</p></div>'
+                  for nama, arti, kelas in GAYA.values())
+        + '</div>', unsafe_allow_html=True)
 
     pilihan = list(GAYA.keys())
     J["kontras"] = st.radio(
@@ -508,10 +632,11 @@ elif langkah == 2:
     )
     st.success(f"Kamu memilih gaya **{J['kontras']}**.")
 
-    a, b = st.columns(2)
-    a.button("Kembali", on_click=pindah, args=(1,), key="k2", **lebar_penuh(st.button))
-    b.button("Lanjut", type="primary", on_click=pindah, args=(3,), key="l2",
-             **lebar_penuh(st.button))
+    with navigasi("2"):
+        a, b = st.columns(2)
+        a.button("Kembali", on_click=pindah, args=(1,), key="k2", **lebar_penuh(st.button))
+        b.button("Lanjut", type="primary", on_click=pindah, args=(3,), key="l2",
+                 **lebar_penuh(st.button))
 
 # --------------------------------------------------- langkah 3: prioritas
 elif langkah == 3:
@@ -525,7 +650,7 @@ elif langkah == 3:
     J["manual"] = manual
     if not manual:
         kode = list(KODE_KRITERIA)
-        with st.container(border=True):
+        with st.container(border=True, key="kartu-utama"):
             st.markdown('<p class="sw-qnum">Prioritas pertama</p>'
                         '<p class="sw-q">Hal yang paling penting</p>',
                         unsafe_allow_html=True)
@@ -537,7 +662,7 @@ elif langkah == 3:
             J["kedua"] = None
         J["utama"] = utama
         sisa = [k for k in kode if k != utama]
-        with st.container(border=True):
+        with st.container(border=True, key="kartu-kedua"):
             st.markdown('<p class="sw-qnum">Prioritas kedua</p>'
                         '<p class="sw-q">Lalu, hal yang penting kedua</p>',
                         unsafe_allow_html=True)
@@ -573,10 +698,11 @@ elif langkah == 3:
     st.toggle("Atur persentase sendiri (untuk pengguna mahir)",
               value=manual, key="w_manual")
 
-    a, b = st.columns(2)
-    a.button("Kembali", on_click=pindah, args=(2,), key="k3", **lebar_penuh(st.button))
-    b.button("Lihat hasil", type="primary", on_click=pindah, args=(4,), key="l3",
-             disabled=not valid, **lebar_penuh(st.button))
+    with navigasi("3"):
+        a, b = st.columns(2)
+        a.button("Kembali", on_click=pindah, args=(2,), key="k3", **lebar_penuh(st.button))
+        b.button("Lihat hasil", type="primary", on_click=pindah, args=(4,), key="l3",
+                 disabled=not valid, **lebar_penuh(st.button))
 
 # ------------------------------------------------------------ langkah 4: hasil
 else:
@@ -623,25 +749,10 @@ else:
     st.markdown('<p class="sw-h2">Pilihan lain yang juga cocok</p>',
                 unsafe_allow_html=True)
 
-    def kartu(kol, item):
-        kol.markdown(
-            f'<div class="sw-card"><div class="sw-card-swatch" '
-            f'style="background:{item["hex"]}"><span class="sw-rank">'
-            f'#{item["peringkat"]}</span></div><div class="sw-card-body">'
-            f'<p class="sw-card-name">{item["warna"]}</p><p class="sw-card-v">'
-            f'Skor {round(item["V"] * 100)} dari 100</p></div></div>',
-            unsafe_allow_html=True,
-        )
-
-    kolom = st.columns(4)
-    for kol, (_, item) in zip(kolom, hasil.iloc[1:5].iterrows()):
-        kartu(kol, item)
+    st.markdown(grid_kartu(hasil.iloc[1:5], "sw-grid-4"), unsafe_allow_html=True)
 
     with st.expander(f"Lihat urutan lengkap {len(hasil)} warna"):
-        for awal in range(0, len(hasil), 5):
-            kolom = st.columns(5)
-            for kol, (_, item) in zip(kolom, hasil.iloc[awal:awal + 5].iterrows()):
-                kartu(kol, item)
+        st.markdown(grid_kartu(hasil, "sw-grid-5"), unsafe_allow_html=True)
         grafik_df = hasil.assign(label=hasil["warna"])
         grafik = (
             alt.Chart(grafik_df)
