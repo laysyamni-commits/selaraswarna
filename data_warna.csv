@@ -1,0 +1,16 @@
+kode,warna,hex,kedalaman,suhu,c1_warm,c1_cool,c1_neutral,c1_spring,c1_summer,c1_autumn,c1_winter,c3,dasar_pemetaan
+A1,Cream,#F1E6D0,Terang,Hangat,5,3,4,5,3,3,1,5,Cream ada di palet Warm (Aslan dkk.); mirip Classic Beige pada palet Neutral
+A2,Mustard,#C9A13B,Sedang,Hangat,5,1,3,4,3,5,2,3,Mustard ada di palet Warm; Mustard tua ada di daftar hindari Cool (Aslan dkk.)
+A3,Olive,#6B6B3A,Sedang,Hangat,5,3,3,4,3,5,2,4,Olive ada di palet Warm (Aslan dkk.)
+A4,Terracotta,#B5603F,Sedang,Hangat,5,2,3,4,3,5,2,2,Terracotta ada di palet Warm; mirip cokelat bata kekuningan yang dihindari Cool (Aslan dkk.)
+A5,Peach,#EDB39A,Terang,Hangat,5,2,3,5,3,3,1,3,Peach ada di palet Warm; mirip oranye terang yang dihindari Cool (Aslan dkk.)
+A6,Dusty Rose,#C99A9A,Sedang,Sejuk,3,5,4,2,5,3,4,4,Dusty Rose ada di palet Cool (Aslan dkk.) dan Neutral (Butarbutar dkk.)
+A7,Navy,#1F2D4A,Gelap,Sejuk,3,5,4,1,3,3,5,5,Navy ada di palet Cool (Aslan dkk.); Muted Navy di palet Neutral (Butarbutar dkk.)
+A8,Lavender,#B9A9CF,Terang,Sejuk,3,5,3,3,5,1,3,3,Lavender ada di palet Cool (Aslan dkk.)
+A9,Emerald Green,#1F6E54,Gelap,Sejuk,4,5,3,1,3,3,5,2,Emerald ada di palet Cool (Aslan dkk.) tetapi Warm menurut Butarbutar dkk.
+A10,Maroon,#6A1F2B,Gelap,Sejuk,3,5,3,1,3,3,5,3,Maroon ada di palet Cool (Aslan dkk.)
+A11,Dusty Mauve,#A88595,Sedang,Netral,3,4,5,3,4,4,3,4,Dusty Mauve ada di palet Neutral; mirip Plum pada palet Cool (Aslan dkk.)
+A12,Soft Sage,#A7B39A,Terang,Netral,3,3,5,4,4,2,2,4,Soft Sage ada di palet Neutral (Aslan dkk.)
+A13,Teal,#2C7A7B,Sedang,Netral,3,4,5,3,4,4,3,3,Teal ada di palet Neutral; mirip Emerald pada palet Cool (Aslan dkk.)
+A14,Hitam,#1B1B1B,Gelap,Netral,3,3,3,2,2,4,4,5,Warna dasar; tidak ada di palet maupun daftar hindari
+A15,Abu-abu Muda,#C9C9C7,Terang,Sejuk,2,3,3,3,5,1,3,5,Mirip abu-abu es yang dihindari Warm (Aslan dkk.)
