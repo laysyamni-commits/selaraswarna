@@ -4,7 +4,7 @@ Sistem Penunjang Keputusan pemilihan warna hijab berdasarkan undertone kulit
 atau seasonal color, dengan metode TOPSIS (Technique for Order Preference by
 Similarity to Ideal Solution) dan pembobotan Rank Order Centroid (ROC).
 
-Disusun oleh: Laysya Amani Fatihah (Mahae), NPM 10123607, Kelas 4KA31
+Disusun oleh: Laysya Amani Fatihah, NPM 10123607, Kelas 4KA31
 Mata kuliah: Sistem Penunjang Keputusan, Universitas Gunadarma
 
 Cara menjalankan:
